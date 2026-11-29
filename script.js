@@ -115,19 +115,38 @@ async function fetchDashboardData() {
 
 function hasCompleteWeatherData(data) {
   const hourly = data?.hourly;
-  return Array.isArray(hourly?.time) &&
-    hourly.time.length > 0 &&
+
+  if (!Array.isArray(hourly?.time) || hourly.time.length === 0) {
+    return false;
+  }
+
+  const length = hourly.time.length;
+
+  return (
     Array.isArray(hourly.temperature_2m) &&
+    hourly.temperature_2m.length === length &&
     Array.isArray(hourly.precipitation) &&
-    Array.isArray(hourly.relative_humidity_2m);
+    hourly.precipitation.length === length &&
+    Array.isArray(hourly.relative_humidity_2m) &&
+    hourly.relative_humidity_2m.length === length
+  );
 }
 
 function hasCompleteAirQualityData(data) {
   const hourly = data?.hourly;
-  return Array.isArray(hourly?.time) &&
-    hourly.time.length > 0 &&
+
+  if (!Array.isArray(hourly?.time) || hourly.time.length === 0) {
+    return false;
+  }
+
+  const length = hourly.time.length;
+
+  return (
     Array.isArray(hourly.pm2_5) &&
-    Array.isArray(hourly.pm10);
+    hourly.pm2_5.length === length &&
+    Array.isArray(hourly.pm10) &&
+    hourly.pm10.length === length
+  );
 }
 
 function clearDashboard() {
