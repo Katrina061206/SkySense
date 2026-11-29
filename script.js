@@ -1,47 +1,119 @@
 "use strict";
 
+/* =========================================================
+   SKYSENSE — WEATHER & AIR QUALITY DASHBOARD
+   ========================================================= */
+
+/* =========================
+   CONFIGURATION
+========================= */
+
 const LOCATIONS = {
-  ipil: { name: "Ipil, Zamboanga Sibugay", latitude: 7.78, longitude: 122.59 },
-  cagayan: { name: "Cagayan de Oro City", latitude: 8.4542, longitude: 124.6319 },
-  davao: { name: "Davao City", latitude: 7.1907, longitude: 125.4553 }
+  ipil: {
+    name: "Ipil, Zamboanga Sibugay",
+    latitude: 7.78,
+    longitude: 122.59
+  },
+  cagayan: {
+    name: "Cagayan de Oro City",
+    latitude: 8.4542,
+    longitude: 124.6319
+  },
+  davao: {
+    name: "Davao City",
+    latitude: 7.1907,
+    longitude: 125.4553
+  }
 };
 
 const WEATHER_BASE_URL = "https://api.open-meteo.com/v1/forecast";
 const AIR_QUALITY_BASE_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
 
+/* =========================
+   DOM ELEMENTS
+========================= */
+
 const locationSelect = document.getElementById("locationSelect");
 const rangeSelect = document.getElementById("rangeSelect");
 const refreshButton = document.getElementById("refreshButton");
+
+const originalRefreshButtonHTML = refreshButton
+  ? refreshButton.innerHTML
+  : "Refresh";
+
 const loadingIndicator = document.getElementById("loadingIndicator");
+const lastUpdated = document.getElementById("lastUpdated");
 const errorMessage = document.getElementById("errorMessage");
 const currentDate = document.getElementById("currentDate");
 
+const menuToggle = document.getElementById("menuToggle");
+const sidebar = document.getElementById("sidebar");
+const sidebarOverlay = document.getElementById("sidebarOverlay");
+const themeToggle = document.getElementById("themeToggle");
+const forecastDays = document.getElementById("forecastDays");
+
+/* =========================
+   DATA & CHART VARIABLES
+========================= */
+
 let weatherData = null;
 let airQualityData = null;
+
 let temperatureChart = null;
 let rainfallChart = null;
 let airQualityChart = null;
 
+/* =========================
+   DATE & TIME
+========================= */
+
 function setCurrentDate() {
+  if (!currentDate) return;
+
   const now = new Date();
+
   currentDate.textContent = new Intl.DateTimeFormat("en-PH", {
+    weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
     timeZone: "Asia/Manila"
   }).format(now);
+
   currentDate.dateTime = now.toISOString();
 }
+
+function updateLastUpdated() {
+  if (!lastUpdated) return;
+
+  const now = new Date();
+
+  lastUpdated.textContent = `Last updated: ${new Intl.DateTimeFormat(
+    "en-PH",
+    {
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZone: "Asia/Manila"
+    }
+  ).format(now)}`;
+}
+
+/* =========================
+   API URL BUILDERS
+========================= */
 
 function buildWeatherURL(location) {
   const params = new URLSearchParams({
     latitude: location.latitude,
     longitude: location.longitude,
-    hourly: "temperature_2m,precipitation,relative_humidity_2m",
+    hourly: "temperature_2m,apparent_temperature,precipitation,precipitation_probability,relative_humidity_2m",
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code",
     timezone: "Asia/Manila",
-    forecast_days: "6"
+    forecast_days: "7"
   });
+
   return `${WEATHER_BASE_URL}?${params.toString()}`;
 }
 
@@ -51,44 +123,124 @@ function buildAirQualityURL(location) {
     longitude: location.longitude,
     hourly: "pm2_5,pm10",
     timezone: "Asia/Manila",
-    forecast_days: "6"
+    forecast_days: "7"
   });
+
   return `${AIR_QUALITY_BASE_URL}?${params.toString()}`;
 }
 
+/* =========================
+   LOADING STATE
+========================= */
+
 function setLoading(isLoading) {
-  loadingIndicator.hidden = !isLoading;
-  refreshButton.disabled = isLoading;
+  if (loadingIndicator) {
+    loadingIndicator.hidden = !isLoading;
+  }
+
+  if (refreshButton) {
+    refreshButton.disabled = isLoading;
+  }
+
+  if (isLoading) {
+    if (loadingIndicator) {
+      loadingIndicator.textContent =
+        "Updating weather and air quality data...";
+    }
+
+    if (refreshButton) {
+      refreshButton.textContent = "Refreshing...";
+    }
+  } else {
+    if (loadingIndicator) {
+      loadingIndicator.textContent = "Data update complete.";
+    }
+
+    if (refreshButton) {
+      refreshButton.innerHTML = originalRefreshButtonHTML;
+    }
+  }
 }
 
+/* =========================
+   ERROR HANDLING
+========================= */
+
 function showError(message) {
+  if (!errorMessage) return;
+
   errorMessage.textContent = message;
   errorMessage.hidden = false;
 }
 
-function clearError() {
+function hideError() {
+  if (!errorMessage) return;
+
   errorMessage.textContent = "";
   errorMessage.hidden = true;
 }
 
+/* =========================
+   DATA VALIDATION
+========================= */
+
+function isValidWeatherData(data) {
+  return (
+    data &&
+    data.hourly &&
+    data.daily &&
+    Array.isArray(data.hourly.time) &&
+    Array.isArray(data.hourly.temperature_2m) &&
+    Array.isArray(data.hourly.apparent_temperature) &&
+    Array.isArray(data.hourly.precipitation) &&
+    Array.isArray(data.hourly.precipitation_probability) &&
+    Array.isArray(data.hourly.relative_humidity_2m) &&
+    Array.isArray(data.daily.time) &&
+    Array.isArray(data.daily.temperature_2m_max) &&
+    Array.isArray(data.daily.temperature_2m_min) &&
+    Array.isArray(data.daily.precipitation_sum) &&
+    Array.isArray(data.daily.weather_code)
+  );
+}
+
+function isValidAirQualityData(data) {
+  return (
+    data &&
+    data.hourly &&
+    Array.isArray(data.hourly.time) &&
+    Array.isArray(data.hourly.pm2_5) &&
+    Array.isArray(data.hourly.pm10)
+  );
+}
+
+/* =========================
+   FETCH DASHBOARD DATA
+========================= */
+
 async function fetchDashboardData() {
-  const location = LOCATIONS[locationSelect.value];
+  const locationKey = locationSelect ? locationSelect.value : "ipil";
+  const location = LOCATIONS[locationKey];
+
+  if (!location) {
+    showError("Invalid location selected.");
+    return;
+  }
+
   setLoading(true);
-  clearError();
+  hideError();
 
   try {
-    const weatherURL = buildWeatherURL(location);
-    const airQualityURL = buildAirQualityURL(location);
     const [weatherResponse, airQualityResponse] = await Promise.all([
-      fetch(weatherURL),
-      fetch(airQualityURL)
+      fetch(buildWeatherURL(location)),
+      fetch(buildAirQualityURL(location))
     ]);
 
     if (!weatherResponse.ok) {
-      throw new Error(`Weather API request failed (${weatherResponse.status}).`);
+      throw new Error("Weather API request failed.");
     }
+
     if (!airQualityResponse.ok) {
-      throw new Error(`Air quality API request failed (${airQualityResponse.status}).`);
+      throw new Error("Air quality API request failed.");
     }
 
     const [weatherResult, airQualityResult] = await Promise.all([
@@ -96,454 +248,1404 @@ async function fetchDashboardData() {
       airQualityResponse.json()
     ]);
 
-    if (!hasCompleteWeatherData(weatherResult) || !hasCompleteAirQualityData(airQualityResult)) {
-      throw new Error("The API returned incomplete hourly data.");
+    if (!isValidWeatherData(weatherResult)) {
+      throw new Error("Weather data format is invalid.");
+    }
+
+    if (!isValidAirQualityData(airQualityResult)) {
+      throw new Error("Air quality data format is invalid.");
     }
 
     weatherData = weatherResult;
     airQualityData = airQualityResult;
+
     updateDashboard();
+    updateLastUpdated();
+
   } catch (error) {
-    weatherData = null;
-    airQualityData = null;
+    console.error("SkySense error:", error);
+
     clearDashboard();
-    showError(`Unable to load SkySense data. ${error.message} Please check your connection and try Refresh.`);
+
+    showError(
+      "Unable to load weather data. Please check your internet connection and try again."
+    );
+
   } finally {
     setLoading(false);
   }
 }
+/* =========================================================
+   TEMPERATURE OVERVIEW
+   ========================================================= */
 
-function hasCompleteWeatherData(data) {
-  const hourly = data?.hourly;
-
-  if (!Array.isArray(hourly?.time) || hourly.time.length === 0) {
-    return false;
+function updateTemperatureOverview() {
+  if (!weatherData || !weatherData.hourly || !weatherData.daily) {
+    return;
   }
 
-  const length = hourly.time.length;
+  const hourly = weatherData.hourly;
+  const daily = weatherData.daily;
 
-  return (
-    Array.isArray(hourly.temperature_2m) &&
-    hourly.temperature_2m.length === length &&
-    Array.isArray(hourly.precipitation) &&
-    hourly.precipitation.length === length &&
-    Array.isArray(hourly.relative_humidity_2m) &&
-    hourly.relative_humidity_2m.length === length
+  const index = getLatestHourlyIndex(hourly.time);
+
+  const temperature = hourly.temperature_2m[index];
+  const feelsLike = hourly.apparent_temperature[index];
+  const high = daily.temperature_2m_max[0];
+  const low = daily.temperature_2m_min[0];
+
+  const location = LOCATIONS[
+    locationSelect ? locationSelect.value : "ipil"
+  ];
+
+  const status = getTemperatureStatus(temperature);
+
+  setSummaryValue(
+    "temperatureHeroValue",
+    formatNumber(temperature, 1)
   );
-}
 
-function hasCompleteAirQualityData(data) {
-  const hourly = data?.hourly;
+  setSummaryStatus(
+    "temperatureHeroStatus",
+    status.text,
+    status.className
+  );
 
-  if (!Array.isArray(hourly?.time) || hourly.time.length === 0) {
-    return false;
+  setSummaryValue(
+    "temperatureFeelsLike",
+    `${formatNumber(feelsLike, 1)}°C`
+  );
+
+  setSummaryValue(
+    "temperatureHigh",
+    `${formatNumber(high, 0)}°`
+  );
+
+  setSummaryValue(
+    "temperatureLow",
+    `${formatNumber(low, 0)}°`
+  );
+
+  setSummaryValue(
+    "temperatureRange",
+    `${formatNumber(low, 0)}° – ${formatNumber(high, 0)}°`
+  );
+
+  const locationElement =
+    document.getElementById("temperatureLocation");
+
+  if (locationElement && location) {
+    locationElement.textContent = location.name;
   }
-
-  const length = hourly.time.length;
-
-  return (
-    Array.isArray(hourly.pm2_5) &&
-    hourly.pm2_5.length === length &&
-    Array.isArray(hourly.pm10) &&
-    hourly.pm10.length === length
-  );
 }
+/* =========================
+   CLEAR DASHBOARD
+========================= */
 
 function clearDashboard() {
-  ["temperature", "humidity", "precipitation", "pm25", "pm10"].forEach((name) => {
-    document.getElementById(`${name}Value`).textContent = "--";
+  const valueIDs = [
+    "temperatureValue",
+    "humidityValue",
+    "precipitationValue",
+    "pm25Value",
+    "pm10Value",
+
+    "temperatureHeroValue",
+    "temperatureHeroStatus",
+    "temperatureFeelsLike",
+    "temperatureHigh",
+    "temperatureLow",
+    "temperatureRange",
+
+    "rainfallHeroValue",
+    "rainfallHeroStatus",
+    "rainfallHeroProbability",
+    "rainfallLocation",
+    "rainfallProbability",
+    "rainfallIntensity",
+    "rainfallNext24Hours",
+
+    /* NEW AIR QUALITY OVERVIEW */
+    "airQualityLocation",
+    "pm25HeroValue",
+    "pm25HeroStatus",
+    "pm10OverviewValue",
+    "airQualityOverallStatus",
+    "airQualityStatusDescription"
+  ];
+
+  valueIDs.forEach((id) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = "--";
   });
-  ["temperature", "humidity", "precipitation", "pm25", "pm10"].forEach((name) => {
-    document.getElementById(`${name}Status`).textContent = "Data unavailable";
+
+  const statusIDs = [
+    "temperatureStatus",
+    "humidityStatus",
+    "precipitationStatus",
+    "pm25Status",
+    "pm10Status",
+    "pm25HeroStatus",
+    "airQualityOverallStatus",
+    "rainfallHeroStatus",
+    "rainfallIntensity"
+  ];
+
+  statusIDs.forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = "Waiting for data";
+
+      element.classList.remove(
+        "status-good",
+        "status-moderate",
+        "status-warning",
+        "status-danger"
+      );
+    }
   });
+
+  const temperatureLocationElement =
+    document.getElementById("temperatureLocation");
+
+  if (temperatureLocationElement) {
+    temperatureLocationElement.textContent = "Selected location";
+  }
+
+  const rainfallLocationElement =
+    document.getElementById("rainfallLocation");
+
+  if (rainfallLocationElement) {
+    rainfallLocationElement.textContent = "Selected location";
+  }
+
+  const airLocationElement =
+    document.getElementById("airQualityLocation");
+
+  if (airLocationElement) {
+    airLocationElement.textContent = "Selected location";
+  }
+
   destroyCharts();
+
+  if (forecastDays) {
+    forecastDays.innerHTML = `
+      <p class="forecast-placeholder">
+        Forecast data unavailable.
+      </p>
+    `;
+  }
 }
+
+/* =========================
+   CHART MANAGEMENT
+========================= */
 
 function destroyCharts() {
   if (temperatureChart) {
     temperatureChart.destroy();
     temperatureChart = null;
   }
+
   if (rainfallChart) {
     rainfallChart.destroy();
     rainfallChart = null;
   }
+
   if (airQualityChart) {
     airQualityChart.destroy();
     airQualityChart = null;
   }
 }
 
-function isUsableNumber(value) {
-  return value !== null && value !== undefined && Number.isFinite(Number(value));
+/* =========================
+   NUMBER FORMATTING
+========================= */
+
+function formatNumber(value, decimals = 1) {
+  if (
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(Number(value))
+  ) {
+    return "--";
+  }
+
+  return Number(value).toFixed(decimals);
 }
 
-function formatValue(value, decimals = 1) {
-  return isUsableNumber(value) ? Number(value).toFixed(decimals) : "--";
-}
+/* =========================
+   TIME HELPERS
+========================= */
 
 function getLatestHourlyIndex(times) {
-  if (!Array.isArray(times) || times.length === 0) return -1;
+  if (!Array.isArray(times) || times.length === 0) return 0;
 
   const now = new Date();
-  const nowLocalParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).formatToParts(now);
+  let latestIndex = 0;
 
-  const getPart = (type) => nowLocalParts.find((part) => part.type === type)?.value;
-  const nowText = `${getPart("year")}-${getPart("month")}-${getPart("day")}T${getPart("hour")}:${getPart("minute")}`;
+  for (let i = 0; i < times.length; i++) {
+    const time = new Date(times[i]);
 
-  let latestIndex = -1;
-  for (let i = 0; i < times.length; i += 1) {
-    if (typeof times[i] === "string" && times[i] <= nowText) {
+    if (time <= now) {
       latestIndex = i;
+    } else {
+      break;
     }
   }
-  return latestIndex >= 0 ? latestIndex : 0;
+
+  return latestIndex;
 }
 
-function formatTime(timestamp, includeDate = false) {
-  if (!timestamp) return "Unavailable";
-  const date = new Date(`${timestamp.replace(" ", "T")}:00+08:00`);
-  if (Number.isNaN(date.getTime())) return timestamp;
-
-  if (includeDate) {
-    return new Intl.DateTimeFormat("en-PH", {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: "Asia/Manila"
-    }).format(date);
-  }
-
+function formatTime(timeString) {
   return new Intl.DateTimeFormat("en-PH", {
     hour: "numeric",
-    minute: "2-digit",
     timeZone: "Asia/Manila"
+  }).format(new Date(timeString));
+}
+
+function formatDate(timeString) {
+  const date = new Date(`${timeString}T12:00:00`);
+
+  return new Intl.DateTimeFormat("en-PH", {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
   }).format(date);
 }
 
-function setSummaryValue(valueId, statusId, value, unit, timestamp) {
-  document.getElementById(valueId).textContent = isUsableNumber(value) ? formatValue(value) : "--";
-  const statusText = isUsableNumber(value) && timestamp
-    ? `Latest hourly forecast · ${formatTime(timestamp, true)}`
-    : "Forecast data unavailable";
-  document.getElementById(statusId).textContent = statusText;
+/* =========================
+   SUMMARY CARD HELPERS
+========================= */
+
+function setSummaryValue(id, value) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = value;
 }
 
+function setSummaryStatus(id, text, statusClass = "") {
+  const element = document.getElementById(id);
+  if (!element) return;
+
+  element.textContent = text;
+
+  element.classList.remove(
+    "status-good",
+    "status-moderate",
+    "status-warning",
+    "status-danger"
+  );
+
+  if (statusClass) {
+    element.classList.add(statusClass);
+  }
+}
+
+/* =========================
+   TEMPERATURE STATUS
+========================= */
+
+function getTemperatureStatus(value) {
+  if (!Number.isFinite(Number(value))) {
+    return { text: "Unavailable", className: "" };
+  }
+
+  if (value < 20) {
+    return { text: "Cool", className: "status-good" };
+  }
+
+  if (value < 30) {
+    return { text: "Comfortable", className: "status-moderate" };
+  }
+
+  if (value < 35) {
+    return { text: "Warm", className: "status-warning" };
+  }
+
+  return { text: "Hot", className: "status-danger" };
+}
+
+/* =========================
+   HUMIDITY STATUS
+========================= */
+
+function getHumidityStatus(value) {
+  if (!Number.isFinite(Number(value))) {
+    return { text: "Unavailable", className: "" };
+  }
+
+  if (value < 30) {
+    return { text: "Low humidity", className: "status-warning" };
+  }
+
+  if (value <= 60) {
+    return { text: "Comfortable", className: "status-good" };
+  }
+
+  if (value <= 80) {
+    return { text: "Humid", className: "status-moderate" };
+  }
+
+  return { text: "Very humid", className: "status-warning" };
+}
+
+/* =========================
+   PRECIPITATION STATUS
+========================= */
+
+function getPrecipitationStatus(value) {
+  if (!Number.isFinite(Number(value))) {
+    return { text: "Unavailable", className: "" };
+  }
+
+  if (value === 0) {
+    return { text: "No expected rainfall", className: "status-good" };
+  }
+
+  if (value < 2.5) {
+    return { text: "Light rainfall", className: "status-moderate" };
+  }
+
+  if (value < 7.5) {
+    return { text: "Moderate rainfall", className: "status-warning" };
+  }
+
+  return { text: "Heavy rainfall", className: "status-danger" };
+}
+
+/* =========================
+   AIR QUALITY STATUS
+========================= */
+
+function getPM25Status(value) {
+  if (!Number.isFinite(Number(value))) {
+    return { text: "Unavailable", className: "" };
+  }
+
+  if (value <= 12) {
+    return { text: "Good", className: "status-good" };
+  }
+
+  if (value <= 35.4) {
+    return { text: "Moderate", className: "status-moderate" };
+  }
+
+  if (value <= 55.4) {
+    return {
+      text: "Unhealthy for sensitive groups",
+      className: "status-warning"
+    };
+  }
+
+  if (value <= 150.4) {
+    return { text: "Unhealthy", className: "status-danger" };
+  }
+
+  return { text: "Very unhealthy", className: "status-danger" };
+}
+
+function getPM10Status(value) {
+  if (!Number.isFinite(Number(value))) {
+    return { text: "Unavailable", className: "" };
+  }
+
+  if (value <= 54) {
+    return { text: "Good", className: "status-good" };
+  }
+
+  if (value <= 154) {
+    return { text: "Moderate", className: "status-moderate" };
+  }
+
+  if (value <= 254) {
+    return {
+      text: "Unhealthy for sensitive groups",
+      className: "status-warning"
+    };
+  }
+
+  if (value <= 354) {
+    return { text: "Unhealthy", className: "status-danger" };
+  }
+
+  return { text: "Very unhealthy", className: "status-danger" };
+}
+
+/* =========================================================
+   RAINFALL STATUS & HELPERS
+   ========================================================= */
+
+function getRainfallIntensity(value) {
+  if (!Number.isFinite(Number(value))) {
+    return { text: "Unavailable", className: "" };
+  }
+
+  if (value <= 0) {
+    return { text: "No Rain", className: "status-good" };
+  }
+
+  if (value < 2.5) {
+    return { text: "Light", className: "status-moderate" };
+  }
+
+  if (value < 7.5) {
+    return { text: "Moderate", className: "status-warning" };
+  }
+
+  if (value <= 15) {
+    return { text: "Heavy", className: "status-danger" };
+  }
+
+  return { text: "Very Heavy", className: "status-danger" };
+}
+
+function getNext24HourProbability(times, probabilities) {
+  if (
+    !Array.isArray(times) ||
+    !Array.isArray(probabilities) ||
+    times.length === 0 ||
+    probabilities.length === 0
+  ) {
+    return null;
+  }
+
+  const currentIndex = getLatestHourlyIndex(times);
+  const endIndex = Math.min(currentIndex + 24, probabilities.length);
+
+  const values = probabilities.slice(currentIndex, endIndex);
+  const validValues = values.filter((value) =>
+    Number.isFinite(Number(value))
+  );
+
+  if (validValues.length === 0) return null;
+
+  return Math.max(...validValues);
+}
+
+function getNext24HourRainfall(times, precipitation) {
+  if (
+    !Array.isArray(times) ||
+    !Array.isArray(precipitation) ||
+    times.length === 0 ||
+    precipitation.length === 0
+  ) {
+    return null;
+  }
+
+  const currentIndex = getLatestHourlyIndex(times);
+  const endIndex = Math.min(currentIndex + 24, precipitation.length);
+
+  const values = precipitation.slice(currentIndex, endIndex);
+  const validValues = values.filter((value) =>
+    Number.isFinite(Number(value))
+  );
+
+  if (validValues.length === 0) return null;
+
+  return validValues.reduce(
+    (total, value) => total + Number(value),
+    0
+  );
+}
+
+/* =========================
+   UPDATE SUMMARY CARDS
+========================= */
+
 function updateSummaryCards() {
+  if (!weatherData || !airQualityData) return;
+
   const weatherHourly = weatherData.hourly;
   const airHourly = airQualityData.hourly;
+
   const weatherIndex = getLatestHourlyIndex(weatherHourly.time);
   const airIndex = getLatestHourlyIndex(airHourly.time);
 
-  setSummaryValue(
-    "temperatureValue",
+  const temperature = weatherHourly.temperature_2m[weatherIndex];
+  const humidity = weatherHourly.relative_humidity_2m[weatherIndex];
+  const precipitation = weatherHourly.precipitation[weatherIndex];
+
+  const pm25 = airHourly.pm2_5[airIndex];
+  const pm10 = airHourly.pm10[airIndex];
+
+  setSummaryValue("temperatureValue", formatNumber(temperature));
+  setSummaryValue("humidityValue", formatNumber(humidity, 0));
+  setSummaryValue("precipitationValue", formatNumber(precipitation));
+  setSummaryValue("pm25Value", formatNumber(pm25));
+  setSummaryValue("pm10Value", formatNumber(pm10));
+
+  const temperatureStatus = getTemperatureStatus(temperature);
+  setSummaryStatus(
     "temperatureStatus",
-    weatherHourly.temperature_2m?.[weatherIndex],
-    "°C",
-    weatherHourly.time?.[weatherIndex]
+    temperatureStatus.text,
+    temperatureStatus.className
   );
-  setSummaryValue(
-    "humidityValue",
+
+  const humidityStatus = getHumidityStatus(humidity);
+  setSummaryStatus(
     "humidityStatus",
-    weatherHourly.relative_humidity_2m?.[weatherIndex],
-    "%",
-    weatherHourly.time?.[weatherIndex]
+    humidityStatus.text,
+    humidityStatus.className
   );
-  setSummaryValue(
-    "precipitationValue",
+
+  const precipitationStatus = getPrecipitationStatus(precipitation);
+  setSummaryStatus(
     "precipitationStatus",
-    weatherHourly.precipitation?.[weatherIndex],
-    "mm",
-    weatherHourly.time?.[weatherIndex]
+    precipitationStatus.text,
+    precipitationStatus.className
   );
-  setSummaryValue(
-    "pm25Value",
+
+  const pm25Status = getPM25Status(pm25);
+  setSummaryStatus(
     "pm25Status",
-    airHourly.pm2_5?.[airIndex],
-    "µg/m³",
-    airHourly.time?.[airIndex]
+    pm25Status.text,
+    pm25Status.className
   );
-  setSummaryValue(
-    "pm10Value",
+
+  const pm10Status = getPM10Status(pm10);
+  setSummaryStatus(
     "pm10Status",
-    airHourly.pm10?.[airIndex],
-    "µg/m³",
-    airHourly.time?.[airIndex]
+    pm10Status.text,
+    pm10Status.className
   );
 }
 
-function getRangeCount() {
-  return Number.parseInt(rangeSelect.value, 10);
+/* =========================================================
+   AIR QUALITY OVERVIEW — FIXED & CONNECTED
+   ========================================================= */
+
+function updateAirQualityOverview(pm25, pm10, locationName) {
+  const pm25Hero = document.getElementById("pm25HeroValue");
+  const pm25HeroStatus = document.getElementById("pm25HeroStatus");
+  const pm10Overview = document.getElementById("pm10OverviewValue");
+  const overallStatus = document.getElementById("airQualityOverallStatus");
+  const statusDescription = document.getElementById("airQualityStatusDescription");
+  const airLocation = document.getElementById("airQualityLocation");
+
+  if (
+    pm25 == null ||
+    pm10 == null ||
+    !Number.isFinite(Number(pm25)) ||
+    !Number.isFinite(Number(pm10))
+  ) {
+    return;
+  }
+
+  pm25 = Number(pm25);
+  pm10 = Number(pm10);
+
+  const status = getPM25Status(pm25);
+
+  let description;
+
+  if (pm25 <= 12) {
+    description = "Air quality is relatively clean.";
+  } else if (pm25 <= 35.4) {
+    description = "Some particles are present in the air.";
+  } else if (pm25 <= 55.4) {
+    description = "Particle levels are elevated. Sensitive individuals should take care.";
+  } else if (pm25 <= 150.4) {
+    description = "Air pollution is unhealthy. Consider limiting outdoor exposure.";
+  } else {
+    description = "Very high particle concentration detected. Avoid prolonged outdoor exposure.";
+  }
+
+  /* PM2.5 hero value */
+  if (pm25Hero) {
+    pm25Hero.textContent = pm25.toFixed(1);
+  }
+
+  /* PM2.5 hero status */
+  setSummaryStatus(
+    "pm25HeroStatus",
+    status.text,
+    status.className
+  );
+
+  /* PM10 value with unit */
+  if (pm10Overview) {
+    pm10Overview.innerHTML = `${pm10.toFixed(1)} <span>µg/m³</span>`;
+  }
+
+  /* Overall air quality status */
+  setSummaryStatus(
+    "airQualityOverallStatus",
+    status.text,
+    status.className
+  );
+
+  /* Description */
+  if (statusDescription) {
+    statusDescription.textContent = description;
+  }
+
+  /* Location */
+  if (airLocation) {
+    airLocation.textContent = locationName || "Selected location";
+  }
 }
 
-function filterHourlyData(hourly, timestampKey = "time") {
-  if (!hourly || !Array.isArray(hourly[timestampKey])) return { times: [], indices: [] };
+/* =========================================================
+   UPDATE RAINFALL OVERVIEW
+   ========================================================= */
 
-  const times = hourly[timestampKey];
-  const now = new Date();
-  const nowParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).formatToParts(now);
-  const getPart = (type) => nowParts.find((part) => part.type === type)?.value;
-  const nowText = `${getPart("year")}-${getPart("month")}-${getPart("day")}T${getPart("hour")}:${getPart("minute")}`;
+function updateRainfallOverview() {
+  if (!weatherData || !weatherData.hourly || !weatherData.daily) return;
 
-  let startIndex = times.findIndex((time) => typeof time === "string" && time >= nowText);
-  if (startIndex < 0) startIndex = 0;
+  const hourly = weatherData.hourly;
+  const daily = weatherData.daily;
 
-  const count = getRangeCount();
-  const endIndex = Math.min(startIndex + count, times.length);
-  const indices = Array.from({ length: Math.max(0, endIndex - startIndex) }, (_, i) => startIndex + i);
-  return {
-    times: indices.map((index) => times[index]),
-    indices
-  };
+  const location = LOCATIONS[
+    locationSelect ? locationSelect.value : "ipil"
+  ];
+
+  const todayRainfall = daily.precipitation_sum[0];
+
+  const probability = getNext24HourProbability(
+    hourly.time,
+    hourly.precipitation_probability
+  );
+
+  const next24Rainfall = getNext24HourRainfall(
+    hourly.time,
+    hourly.precipitation
+  );
+
+  const intensity = getRainfallIntensity(todayRainfall);
+
+  const locationElement = document.getElementById("rainfallLocation");
+
+  if (locationElement && location) {
+    locationElement.textContent = location.name;
+  }
+
+  setSummaryValue("rainfallHeroValue", formatNumber(todayRainfall, 1));
+
+  setSummaryStatus(
+    "rainfallHeroStatus",
+    intensity.text,
+    intensity.className
+  );
+
+  const probabilityText =
+    probability === null
+      ? "--%"
+      : `${formatNumber(probability, 0)}%`;
+
+  setSummaryValue("rainfallHeroProbability", probabilityText);
+  setSummaryValue("rainfallProbability", probabilityText);
+
+  setSummaryStatus(
+    "rainfallIntensity",
+    intensity.text,
+    intensity.className
+  );
+
+  setSummaryValue(
+    "rainfallNext24Hours",
+    next24Rainfall === null
+      ? "-- mm"
+      : `${formatNumber(next24Rainfall, 1)} mm`
+  );
 }
 
-function chartTextLabels(times) {
-  return times.map((time, index) => {
-    const includeDate = getRangeCount() >= 48;
-    const date = new Date(`${time.replace(" ", "T")}:00+08:00`);
-    if (Number.isNaN(date.getTime())) return time;
-    return new Intl.DateTimeFormat("en-PH", {
-      ...(includeDate ? { month: "short", day: "numeric" } : {}),
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: "Asia/Manila"
-    }).format(date);
+/* =========================
+   FORECAST WEATHER ICONS
+========================= */
+
+function getWeatherIcon(code) {
+  if (code === 0) return "☀️";
+  if ([1, 2].includes(code)) return "🌤️";
+  if (code === 3) return "☁️";
+  if ([45, 48].includes(code)) return "🌫️";
+  if ([51, 53, 55, 56, 57].includes(code)) return "🌦️";
+  if ([61, 63, 65, 66, 67].includes(code)) return "🌧️";
+  if ([71, 73, 75, 77].includes(code)) return "❄️";
+  if ([80, 81, 82].includes(code)) return "🌧️";
+  if ([85, 86].includes(code)) return "🌨️";
+  if ([95, 96, 99].includes(code)) return "⛈️";
+  return "🌡️";
+}
+
+function getWeatherDescription(code) {
+  if (code === 0) return "Clear sky";
+  if ([1, 2].includes(code)) return "Partly cloudy";
+  if (code === 3) return "Cloudy";
+  if ([45, 48].includes(code)) return "Fog";
+  if ([51, 53, 55, 56, 57].includes(code)) return "Drizzle";
+  if ([61, 63, 65, 66, 67].includes(code)) return "Rain";
+  if ([71, 73, 75, 77].includes(code)) return "Snow";
+  if ([80, 81, 82].includes(code)) return "Rain showers";
+  if ([85, 86].includes(code)) return "Snow showers";
+  if ([95, 96, 99].includes(code)) return "Thunderstorm";
+  return "Weather conditions";
+}
+
+/* =========================
+   7-DAY FORECAST
+========================= */
+
+function renderForecast() {
+  if (!forecastDays || !weatherData || !weatherData.daily) return;
+
+  const daily = weatherData.daily;
+
+  if (
+    !Array.isArray(daily.time) ||
+    !Array.isArray(daily.temperature_2m_max) ||
+    !Array.isArray(daily.temperature_2m_min) ||
+    !Array.isArray(daily.precipitation_sum) ||
+    !Array.isArray(daily.weather_code)
+  ) {
+    forecastDays.innerHTML = `
+      <p class="forecast-placeholder">
+        Forecast data unavailable.
+      </p>
+    `;
+    return;
+  }
+
+  forecastDays.innerHTML = "";
+
+  daily.time.forEach((date, index) => {
+    const maxTemperature = daily.temperature_2m_max[index];
+    const minTemperature = daily.temperature_2m_min[index];
+    const precipitation = daily.precipitation_sum[index];
+    const weatherCode = daily.weather_code[index];
+
+    const card = document.createElement("article");
+    card.className = "forecast-card";
+
+    if (index === 0) {
+      card.classList.add("forecast-today");
+    }
+
+    card.innerHTML = `
+      <p class="forecast-day">
+        ${index === 0 ? "Today" : formatDate(date)}
+      </p>
+
+      <p class="forecast-date">
+        ${formatDate(date)}
+      </p>
+
+      <div class="forecast-weather-icon">
+        ${getWeatherIcon(weatherCode)}
+      </div>
+
+      <p class="forecast-condition">
+        ${getWeatherDescription(weatherCode)}
+      </p>
+
+      <div class="forecast-temperature">
+        <span class="forecast-high">
+          ${formatNumber(maxTemperature, 0)}°
+        </span>
+
+        <span class="forecast-low">
+          ${formatNumber(minTemperature, 0)}°
+        </span>
+      </div>
+
+      <p class="forecast-rain">
+        🌧️ ${formatNumber(precipitation, 1)} mm
+      </p>
+    `;
+
+    forecastDays.appendChild(card);
   });
 }
 
-function commonChartOptions(yTitle, tooltipUnit) {
+/* =========================
+   CHART RANGE FILTERING
+========================= */
+
+function filterHourlyData(times, values, hours) {
+  const currentIndex = getLatestHourlyIndex(times);
+  const startIndex = currentIndex;
+  const endIndex = Math.min(currentIndex + hours, times.length);
+
+  return {
+    labels: times.slice(startIndex, endIndex),
+    values: values.slice(startIndex, endIndex)
+  };
+}
+
+function chartTextLabels(times, hours) {
+  return times.map((time) => {
+    const date = new Date(time);
+
+    if (hours === 24) {
+      return date.toLocaleTimeString("en-PH", {
+        hour: "numeric",
+        timeZone: "Asia/Manila"
+      });
+    }
+
+    return date.toLocaleString("en-PH", {
+      weekday: "short",
+      hour: "numeric",
+      timeZone: "Asia/Manila"
+    });
+  });
+}
+
+/* =========================
+   CHART THEME
+========================= */
+
+function isDarkMode() {
+  return document.body.classList.contains("dark-mode");
+}
+
+function getChartColors() {
+  const dark = isDarkMode();
+
+  return {
+    text: dark ? "#dce6f5" : "#52627a",
+    grid: dark ? "rgba(255,255,255,0.09)" : "rgba(20,45,80,0.08)",
+    tooltipBackground: dark ? "#17243a" : "#ffffff",
+    tooltipText: dark ? "#f4f7ff" : "#1c2c45",
+    temperature: "#f59e0b",
+    rainfall: "#38bdf8",
+    pm25: "#8b5cf6",
+    pm10: "#14b8a6"
+  };
+}
+
+function commonChartOptions(unit) {
+  const colors = getChartColors();
+
   return {
     responsive: true,
     maintainAspectRatio: false,
-    interaction: { mode: "index", intersect: false },
+
+    interaction: {
+      intersect: false,
+      mode: "index"
+    },
+
     plugins: {
       legend: {
-        display: true,
         labels: {
+          color: colors.text,
           usePointStyle: true,
-          pointStyle: "circle",
           boxWidth: 8,
           padding: 18,
-          color: "#52677d",
-          font: { size: 11, weight: "600" }
+          font: { size: 12 }
         }
       },
+
       tooltip: {
+        backgroundColor: colors.tooltipBackground,
+        titleColor: colors.tooltipText,
+        bodyColor: colors.tooltipText,
+        borderColor: colors.grid,
+        borderWidth: 1,
+
         callbacks: {
           label(context) {
-            const value = isUsableNumber(context.parsed.y) ? context.parsed.y : "Unavailable";
-            return `${context.dataset.label}: ${value}${tooltipUnit}`;
+            return `${context.dataset.label}: ${formatNumber(
+              context.parsed.y
+            )} ${unit}`;
           }
         }
       }
     },
+
     scales: {
       x: {
-        title: { display: true, text: "Time", color: "#637a90", font: { size: 11, weight: "600" } },
-        grid: { color: "rgba(110, 137, 161, 0.1)", drawTicks: false },
-        border: { color: "rgba(110, 137, 161, 0.22)" },
-        ticks: { color: "#71839a", maxRotation: 0, autoSkip: true, maxTicksLimit: 8, font: { size: 10 } }
+        ticks: {
+          color: colors.text,
+          maxTicksLimit: 6,
+          maxRotation: 0,
+          minRotation: 0,
+          font: { size: 11 }
+        },
+        grid: { display: false }
       },
+
       y: {
-        beginAtZero: yTitle.includes("Precipitation"),
-        title: { display: true, text: yTitle, color: "#637a90", font: { size: 11, weight: "600" } },
-        grid: { color: "rgba(110, 137, 161, 0.14)", drawTicks: false },
-        border: { display: false },
-        ticks: { color: "#71839a", font: { size: 10 }, padding: 8 }
+        ticks: {
+          color: colors.text,
+          maxTicksLimit: 6,
+          font: { size: 11 }
+        },
+        grid: { color: colors.grid }
       }
     }
   };
 }
 
+/* =========================
+   CHART GLOW PLUGIN
+========================= */
+
 const chartGlowPlugin = {
   id: "chartGlow",
+
   beforeDatasetDraw(chart, args) {
-    const dataset = chart.data.datasets[args.index];
-    const context = chart.ctx;
-    context.save();
-    context.shadowColor = typeof dataset.borderColor === "string"
-      ? dataset.borderColor
-      : "rgba(55, 127, 194, 0.75)";
-    context.shadowBlur = 12;
-    context.shadowOffsetX = 0;
-    context.shadowOffsetY = 0;
+    if (args.datasetIndex === 0) {
+      chart.ctx.save();
+      chart.ctx.shadowBlur = 12;
+      chart.ctx.shadowColor = "rgba(59,130,246,0.25)";
+    }
   },
-  afterDatasetDraw(chart) {
-    chart.ctx.restore();
+
+  afterDatasetDraw(chart, args) {
+    if (args.datasetIndex === 0) {
+      chart.ctx.restore();
+    }
   }
 };
 
-function renderTemperatureChart() {
-  const filtered = filterHourlyData(weatherData.hourly);
-  const values = filtered.indices.map((index) => weatherData.hourly.temperature_2m?.[index] ?? null);
+/* =========================
+   TEMPERATURE CHART
+========================= */
 
-  temperatureChart = new Chart(document.getElementById("temperatureChart"), {
+function renderTemperatureChart() {
+  if (!weatherData) return;
+
+  const canvas = document.getElementById("temperatureChart");
+  if (!canvas) return;
+
+  const hours = Number(rangeSelect ? rangeSelect.value : 24);
+
+  const filtered = filterHourlyData(
+    weatherData.hourly.time,
+    weatherData.hourly.temperature_2m,
+    hours
+  );
+
+  const labels = chartTextLabels(filtered.labels, hours);
+  const colors = getChartColors();
+
+  if (temperatureChart) temperatureChart.destroy();
+
+  const ctx = canvas.getContext("2d");
+
+  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+
+  gradient.addColorStop(0, "rgba(245, 158, 11, 0.30)");
+  gradient.addColorStop(0.55, "rgba(245, 158, 11, 0.10)");
+  gradient.addColorStop(1, "rgba(245, 158, 11, 0.015)");
+
+  const baseOptions = commonChartOptions("°C");
+
+  temperatureChart = new Chart(canvas, {
     type: "line",
-    plugins: [chartGlowPlugin],
+
     data: {
-      labels: chartTextLabels(filtered.times),
+      labels,
       datasets: [{
         label: "Temperature",
-        data: values,
-        borderColor: "#377fc2",
-        backgroundColor: "rgba(55, 127, 194, 0.12)",
+        data: filtered.values,
+        borderColor: "#f59e0b",
+        backgroundColor: gradient,
         borderWidth: 3,
-        fill: true,
-        pointRadius: 2,
-        pointHoverRadius: 4,
+        pointRadius: 2.5,
+        pointHoverRadius: 7,
         pointBackgroundColor: "#ffffff",
-        pointBorderColor: "#377fc2",
+        pointBorderColor: "#f59e0b",
         pointBorderWidth: 2,
-        tension: 0.35,
-        spanGaps: true
+        tension: 0.42,
+        fill: true
       }]
     },
+
     options: {
-      ...commonChartOptions("Temperature (°C)", " °C"),
+      ...baseOptions,
+
+      layout: {
+        padding: { top: 8, right: 8, bottom: 4, left: 4 }
+      },
+
+      scales: {
+        x: {
+          ...baseOptions.scales.x,
+          grid: { display: false }
+        },
+
+        y: {
+          ...baseOptions.scales.y,
+          title: {
+            display: true,
+            text: "Temperature (°C)",
+            color: colors.text,
+            font: { size: 11, weight: "bold" }
+          }
+        }
+      },
+
       plugins: {
-        ...commonChartOptions("Temperature (°C)", " °C").plugins,
-        title: {
-          display: true,
-          text: "Temperature Trends",
-          color: "#153b66",
-          font: { size: 16, weight: "700" },
-          padding: { bottom: 14 }
+        ...baseOptions.plugins,
+
+        legend: { display: false },
+
+        tooltip: {
+          ...baseOptions.plugins.tooltip,
+          displayColors: false,
+          padding: 12,
+
+          titleFont: { size: 12, weight: "bold" },
+          bodyFont: { size: 13, weight: "bold" },
+
+          callbacks: {
+            label(context) {
+              return `${context.parsed.y.toFixed(1)} °C`;
+            }
+          }
         }
       }
-    }
+    },
+
+    plugins: [chartGlowPlugin]
   });
 }
+
+/* =========================
+   RAINFALL CHART
+========================= */
 
 function renderRainfallChart() {
-  const filtered = filterHourlyData(weatherData.hourly);
-  const values = filtered.indices.map((index) => weatherData.hourly.precipitation?.[index] ?? null);
+  if (!weatherData) return;
 
-  rainfallChart = new Chart(document.getElementById("rainfallChart"), {
+  const canvas = document.getElementById("rainfallChart");
+  if (!canvas) return;
+
+  const hours = Number(rangeSelect ? rangeSelect.value : 24);
+
+  const filtered = filterHourlyData(
+    weatherData.hourly.time,
+    weatherData.hourly.precipitation,
+    hours
+  );
+
+  const labels = chartTextLabels(filtered.labels, hours);
+  const colors = getChartColors();
+
+  if (rainfallChart) rainfallChart.destroy();
+
+  const baseOptions = commonChartOptions("mm");
+
+  rainfallChart = new Chart(canvas, {
     type: "bar",
-    plugins: [chartGlowPlugin],
+
     data: {
-      labels: chartTextLabels(filtered.times),
+      labels,
       datasets: [{
-        label: "Precipitation",
-        data: values,
-        backgroundColor: "rgba(55, 127, 194, 0.72)",
-        borderColor: "#377fc2",
-        borderWidth: 1,
+        label: "Rainfall",
+        data: filtered.values,
+        backgroundColor: colors.rainfall,
+        borderColor: colors.rainfall,
         borderRadius: 5,
-        hoverBackgroundColor: "#5da7df",
-        maxBarThickness: 20
+        borderSkipped: false
       }]
     },
+
     options: {
-      ...commonChartOptions("Precipitation (mm)", " mm"),
+      ...baseOptions,
+
+      scales: {
+        x: {
+          ...baseOptions.scales.x,
+          grid: { display: false }
+        },
+
+        y: {
+          ...baseOptions.scales.y,
+          beginAtZero: true,
+
+          title: {
+            display: true,
+            text: "Rainfall (mm)",
+            color: colors.text,
+            font: { size: 11, weight: "bold" }
+          }
+        }
+      },
+
       plugins: {
-        ...commonChartOptions("Precipitation (mm)", " mm").plugins,
-        title: {
-          display: true,
-          text: "Rainfall Monitoring",
-          color: "#153b66",
-          font: { size: 16, weight: "700" },
-          padding: { bottom: 14 }
+        ...baseOptions.plugins,
+
+        tooltip: {
+          ...baseOptions.plugins.tooltip,
+
+          callbacks: {
+            label(context) {
+              return `Rainfall: ${formatNumber(context.parsed.y, 1)} mm`;
+            }
+          }
         }
       }
     }
   });
 }
 
-function renderAirQualityChart() {
-  const filtered = filterHourlyData(airQualityData.hourly);
-  const pm25Values = filtered.indices.map((index) => airQualityData.hourly.pm2_5?.[index] ?? null);
-  const pm10Values = filtered.indices.map((index) => airQualityData.hourly.pm10?.[index] ?? null);
+/* =========================
+   AIR QUALITY CHART
+========================= */
 
-  airQualityChart = new Chart(document.getElementById("airQualityChart"), {
+function renderAirQualityChart() {
+  if (!airQualityData) return;
+
+  const canvas = document.getElementById("airQualityChart");
+  if (!canvas) return;
+
+  const hours = Number(rangeSelect ? rangeSelect.value : 24);
+
+  const filteredPM25 = filterHourlyData(
+    airQualityData.hourly.time,
+    airQualityData.hourly.pm2_5,
+    hours
+  );
+
+  const filteredPM10 = filterHourlyData(
+    airQualityData.hourly.time,
+    airQualityData.hourly.pm10,
+    hours
+  );
+
+  const labels = chartTextLabels(filteredPM25.labels, hours);
+  const colors = getChartColors();
+
+  if (airQualityChart) airQualityChart.destroy();
+
+  airQualityChart = new Chart(canvas, {
     type: "line",
-    plugins: [chartGlowPlugin],
+
     data: {
-      labels: chartTextLabels(filtered.times),
+      labels,
+
       datasets: [
         {
           label: "PM2.5",
-          data: pm25Values,
-          borderColor: "#377fc2",
-          backgroundColor: "rgba(55, 127, 194, 0.08)",
+          data: filteredPM25.values,
+          borderColor: colors.pm25,
+          backgroundColor: "rgba(139,92,246,0.10)",
           borderWidth: 2.5,
           pointRadius: 2,
-          pointHoverRadius: 4,
-          pointBackgroundColor: "#ffffff",
-          pointBorderColor: "#377fc2",
-          pointBorderWidth: 2,
-          tension: 0.25,
-          spanGaps: true
+          pointHoverRadius: 5,
+          tension: 0.35,
+          fill: false
         },
+
         {
           label: "PM10",
-          data: pm10Values,
-          borderColor: "#7b9eb7",
-          backgroundColor: "rgba(123, 158, 183, 0.08)",
+          data: filteredPM10.values,
+          borderColor: colors.pm10,
+          backgroundColor: "rgba(20,184,166,0.10)",
           borderWidth: 2.5,
           pointRadius: 2,
-          pointHoverRadius: 4,
-          pointBackgroundColor: "#ffffff",
-          pointBorderColor: "#7b9eb7",
-          pointBorderWidth: 2,
-          tension: 0.25,
-          spanGaps: true
+          pointHoverRadius: 5,
+          tension: 0.35,
+          fill: false
         }
       ]
     },
-    options: {
-      ...commonChartOptions("Concentration (µg/m³)", " µg/m³"),
-      plugins: {
-        ...commonChartOptions("Concentration (µg/m³)", " µg/m³").plugins,
-        title: {
-          display: true,
-          text: "Air Quality Comparison",
-          color: "#153b66",
-          font: { size: 16, weight: "700" },
-          padding: { bottom: 14 }
-        }
-      }
-    }
+
+    options: commonChartOptions("µg/m³")
   });
 }
 
-function updateDashboard() {
-  if (typeof Chart !== "function") {
-    throw new Error("Chart.js could not be loaded.");
-  }
+/* =========================
+   UPDATE ALL CHARTS
+========================= */
 
-  updateSummaryCards();
-  destroyCharts();
+function updateCharts() {
   renderTemperatureChart();
   renderRainfallChart();
   renderAirQualityChart();
 }
 
-locationSelect.addEventListener("change", fetchDashboardData);
-rangeSelect.addEventListener("change", () => {
+/* =========================
+   UPDATE DASHBOARD
+========================= */
+
+function updateDashboard() {
+  updateSummaryCards();
+  updateTemperatureOverview();
+  updateRainfallOverview();
+
+  /* NEW: CONNECT AIR QUALITY OVERVIEW */
+  if (airQualityData && airQualityData.hourly) {
+    const airHourly = airQualityData.hourly;
+    const airIndex = getLatestHourlyIndex(airHourly.time);
+
+    const currentPM25 = airHourly.pm2_5[airIndex];
+    const currentPM10 = airHourly.pm10[airIndex];
+
+    const location = LOCATIONS[
+      locationSelect ? locationSelect.value : "ipil"
+    ];
+
+    updateAirQualityOverview(
+      currentPM25,
+      currentPM10,
+      location ? location.name : "Selected location"
+    );
+  }
+
+  renderForecast();
+  updateCharts();
+}
+
+/* =========================
+   DARK / LIGHT MODE
+========================= */
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+
+  document.body.classList.toggle("dark-mode", isDark);
+
+  if (themeToggle) {
+    themeToggle.textContent = isDark ? "☀️" : "🌙";
+
+    themeToggle.setAttribute(
+      "aria-label",
+      isDark ? "Switch to light mode" : "Switch to dark mode"
+    );
+
+    themeToggle.setAttribute(
+      "title",
+      isDark ? "Switch to light mode" : "Switch to dark mode"
+    );
+  }
+
+  try {
+    localStorage.setItem("skysense-theme", theme);
+  } catch (error) {
+    console.warn("Unable to save theme preference.");
+  }
+
   if (weatherData && airQualityData) {
-    updateDashboard();
+    updateCharts();
+  }
+}
+
+function initializeTheme() {
+  let savedTheme = "light";
+
+  try {
+    savedTheme = localStorage.getItem("skysense-theme") || "light";
+  } catch (error) {
+    savedTheme = "light";
+  }
+
+  applyTheme(savedTheme);
+}
+
+/* =========================
+   SIDEBAR MENU
+========================= */
+
+function openSidebar() {
+  if (!sidebar) return;
+
+  sidebar.classList.add("open");
+
+  if (sidebarOverlay) {
+    sidebarOverlay.classList.add("active");
+  }
+
+  if (menuToggle) {
+    menuToggle.setAttribute("aria-expanded", "true");
+    menuToggle.setAttribute("aria-label", "Close navigation menu");
+  }
+
+  document.body.classList.add("sidebar-open");
+}
+
+function closeSidebar() {
+  if (!sidebar) return;
+
+  sidebar.classList.remove("open");
+
+  if (sidebarOverlay) {
+    sidebarOverlay.classList.remove("active");
+  }
+
+  if (menuToggle) {
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "Open navigation menu");
+  }
+
+  document.body.classList.remove("sidebar-open");
+}
+
+function toggleSidebar() {
+  if (!sidebar) return;
+
+  if (sidebar.classList.contains("open")) {
+    closeSidebar();
+  } else {
+    openSidebar();
+  }
+}
+
+/* =========================
+   SIDEBAR NAVIGATION
+========================= */
+
+function initializeNavigation() {
+  const navLinks = document.querySelectorAll(".nav-link");
+
+  navLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+      navLinks.forEach((navLink) => {
+        navLink.classList.remove("active");
+      });
+
+      link.classList.add("active");
+      closeSidebar();
+    });
+  });
+}
+
+/* =========================
+   EVENT LISTENERS
+========================= */
+
+if (refreshButton) {
+  refreshButton.addEventListener("click", fetchDashboardData);
+}
+
+if (locationSelect) {
+  locationSelect.addEventListener("change", fetchDashboardData);
+}
+
+if (rangeSelect) {
+  rangeSelect.addEventListener("change", updateCharts);
+}
+
+if (menuToggle) {
+  menuToggle.addEventListener("click", toggleSidebar);
+}
+
+if (sidebarOverlay) {
+  sidebarOverlay.addEventListener("click", closeSidebar);
+}
+
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    const nextTheme = isDarkMode() ? "light" : "dark";
+    applyTheme(nextTheme);
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeSidebar();
   }
 });
-refreshButton.addEventListener("click", fetchDashboardData);
+
+/* =========================
+   INITIALIZATION
+========================= */
 
 setCurrentDate();
-window.setInterval(setCurrentDate, 60 * 1000);
+initializeTheme();
+initializeNavigation();
 fetchDashboardData();

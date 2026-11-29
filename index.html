@@ -3,130 +3,963 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <meta name="description" content="SkySense weather and air quality monitoring dashboard">
+
   <title>SkySense | Weather & Air Quality Dashboard</title>
+
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
+
+  <!-- ================= HEADER ================= -->
   <header class="topbar">
-    <div class="brand">
-      <img class="brand-logo" src="assets/skysense-logo.png" alt="SkySense">
-      <div class="brand-details">
-        <p class="brand-subtitle">Weather &amp; Air Quality Monitoring Dashboard</p>
+
+    <div class="header-left">
+
+      <button
+        id="menuToggle"
+        class="menu-button"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+      >
+        ☰
+      </button>
+
+      <div class="brand">
+        <img
+          class="brand-logo"
+          src="assets/skysense-logo.png"
+          alt="SkySense logo"
+        >
+
+        <div class="brand-details">
+          <h1 class="brand-name">SkySense</h1>
+          <p class="brand-subtitle">
+            Weather &amp; Air Quality Monitoring
+          </p>
+        </div>
       </div>
+
     </div>
+
     <div class="header-actions">
+
       <div class="date-block">
         <span class="date-label">Manila time</span>
         <time id="currentDate"></time>
       </div>
-      <button id="refreshButton" class="icon-button" type="button" title="Refresh data" aria-label="Refresh data">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20 11a8 8 0 1 0-2.34 5.66M20 11V5m0 6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <div class="refresh-wrapper">
+  <p id="lastUpdated" class="last-updated">
+    Last updated: Waiting for data
+  </p>
+
+  <button id="refreshButton" class="icon-button" type="button" title="Refresh data" aria-label="Refresh data">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20 11a8 8 0 1 0-2.34 5.66M20 11V5m0 6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+</div>
+
+
+      <!-- Dark mode toggle -->
+      <button
+        id="themeToggle"
+        class="theme-toggle"
+        type="button"
+        aria-label="Toggle dark mode"
+        title="Toggle dark mode"
+      >
+        🌙
       </button>
+
     </div>
+
   </header>
 
-  <main class="dashboard">
-    <section class="controls-card" aria-label="Dashboard controls">
-      <div class="control-group location-control">
-        <label for="locationSelect">Selected location</label>
-        <div class="select-wrap">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" fill="none" stroke="currentColor" stroke-width="2"/>
-            <circle cx="12" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
-          </svg>
-          <select id="locationSelect">
-            <option value="ipil">Ipil, Zamboanga Sibugay</option>
-            <option value="cagayan">Cagayan de Oro City</option>
-            <option value="davao">Davao City</option>
-          </select>
-        </div>
+
+  <!-- ================= APP LAYOUT ================= -->
+  <div class="app-layout">
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+
+      <div class="sidebar-heading">
+        <span>MENU</span>
       </div>
 
-      <div class="control-group range-control">
-        <label for="rangeSelect">Forecast range</label>
-        <div class="select-wrap">
-          <select id="rangeSelect">
-            <option value="24">24 Hours</option>
-            <option value="48">48 Hours</option>
-            <option value="120">5 Days</option>
-          </select>
-        </div>
-      </div>
-    </section>
+      <nav class="sidebar-nav" aria-label="Main navigation">
 
-    <div id="loadingIndicator" class="loading-state" role="status" aria-live="polite">
-      <span class="spinner" aria-hidden="true"></span>
-      Loading weather and air quality data...
+        <a href="#dashboardContent" class="nav-link active" data-section="dashboard">
+          <span class="nav-icon">🏠</span>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="#temperatureSection" class="nav-link" data-section="temperature">
+          <span class="nav-icon">🌡️</span>
+          <span>Temperature Trends</span>
+        </a>
+
+        <a href="#rainfallSection" class="nav-link" data-section="rainfall">
+          <span class="nav-icon">🌧️</span>
+          <span>Rainfall</span>
+        </a>
+
+        <a href="#airQualitySection" class="nav-link" data-section="airQuality">
+          <span class="nav-icon">🌫️</span>
+          <span>Air Quality</span>
+        </a>
+
+      </nav>
+
+      <div class="sidebar-footer">
+        <p>SkySense</p>
+        <span>Weather monitoring system</span>
+      </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard">
+
+
+      <!-- ================= DASHBOARD CONTROLS ================= -->
+      <section class="controls-card" aria-label="Dashboard controls">
+
+        <div class="control-group location-control">
+
+          <label for="locationSelect">Selected location</label>
+
+          <div class="select-wrap">
+
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+              <circle
+                cx="12"
+                cy="9"
+                r="2.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+            </svg>
+
+            <select id="locationSelect">
+              <option value="ipil">Ipil, Zamboanga Sibugay</option>
+              <option value="cagayan">Cagayan de Oro City</option>
+              <option value="davao">Davao City</option>
+            </select>
+
+          </div>
+
+        </div>
+
+
+        <div class="control-group range-control">
+
+          <label for="rangeSelect">Forecast range</label>
+
+          <div class="select-wrap">
+
+            <select id="rangeSelect">
+              <option value="24">24 Hours</option>
+              <option value="48">48 Hours</option>
+              <option value="120">5 Days</option>
+            </select>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- ================= LOADING & ERROR ================= -->
+      <div
+        id="loadingIndicator"
+        class="loading-state"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="spinner" aria-hidden="true"></span>
+        Loading weather and air quality data...
+      </div>
+
+      <div
+        id="errorMessage"
+        class="error-message"
+        role="alert"
+        hidden
+      ></div>
+
+
+      <!-- ================= DASHBOARD ================= -->
+      <section id="dashboardContent" aria-label="Dashboard readings">
+
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">OVERVIEW</p>
+            <h2>Weather Dashboard</h2>
+            <p class="section-description">
+              Current weather and environmental conditions
+            </p>
+          </div>
+        </div>
+
+
+        <!-- SUMMARY CARDS -->
+        <div class="summary-grid">
+
+          <!-- Temperature -->
+          <article class="summary-card">
+
+            <div class="summary-icon temperature-icon" aria-hidden="true">
+              °C
+            </div>
+
+            <div>
+              <p class="summary-label">Temperature</p>
+
+              <p class="summary-value">
+                <span id="temperatureValue">--</span>
+                <span class="unit">°C</span>
+              </p>
+
+              <p id="temperatureStatus" class="summary-status">
+                Waiting for data
+              </p>
+            </div>
+
+          </article>
+
+
+          <!-- Humidity -->
+          <article class="summary-card">
+
+            <div class="summary-icon humidity-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 3S6 10 6 15a6 6 0 0 0 12 0c0-5-6-12-6-12Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="M9 16c.5 1.5 1.5 2 3 2"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </div>
+
+            <div>
+              <p class="summary-label">Humidity</p>
+
+              <p class="summary-value">
+                <span id="humidityValue">--</span>
+                <span class="unit">%</span>
+              </p>
+
+              <p id="humidityStatus" class="summary-status">
+                Waiting for data
+              </p>
+            </div>
+
+          </article>
+
+
+          <!-- Precipitation -->
+          <article class="summary-card">
+
+            <div class="summary-icon rain-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="M9 21l1-2m4 2 1-2"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </div>
+
+            <div>
+              <p class="summary-label">Precipitation</p>
+
+              <p class="summary-value">
+                <span id="precipitationValue">--</span>
+                <span class="unit">mm</span>
+              </p>
+
+              <p id="precipitationStatus" class="summary-status">
+                Waiting for data
+              </p>
+            </div>
+
+          </article>
+
+
+          <!-- PM2.5 -->
+          <article class="summary-card">
+
+            <div class="summary-icon pm-icon" aria-hidden="true">
+              PM
+            </div>
+
+            <div>
+              <p class="summary-label">PM2.5</p>
+
+              <p class="summary-value">
+                <span id="pm25Value">--</span>
+                <span class="unit">µg/m³</span>
+              </p>
+
+              <p id="pm25Status" class="summary-status air-status">
+                Waiting for data
+              </p>
+            </div>
+
+          </article>
+
+
+          <!-- PM10 -->
+          <article class="summary-card">
+
+            <div class="summary-icon pm-icon" aria-hidden="true">
+              PM
+            </div>
+
+            <div>
+              <p class="summary-label">PM10</p>
+
+              <p class="summary-value">
+                <span id="pm10Value">--</span>
+                <span class="unit">µg/m³</span>
+              </p>
+
+              <p id="pm10Status" class="summary-status air-status">
+                Waiting for data
+              </p>
+            </div>
+
+          </article>
+
+        </div>
+
+
+        <!-- ================= FORECAST BY DATE ================= -->
+        <section id="forecastSection" class="forecast-section">
+
+          <div class="section-heading">
+            <div>
+              <p class="section-eyebrow">UPCOMING WEATHER</p>
+              <h2>7-Day Forecast</h2>
+              <p class="section-description">
+                Weather conditions for the upcoming dates
+              </p>
+            </div>
+          </div>
+
+          <!-- JavaScript will populate forecast cards later -->
+          <div id="forecastDays" class="forecast-grid">
+
+            <p class="forecast-placeholder">
+              Forecast dates will appear here.
+            </p>
+
+          </div>
+
+        </section>
+
+
+       
+<!-- ================= TEMPERATURE ================= -->
+<section id="temperatureSection" class="dashboard-section temperature-section">
+
+  <div class="section-heading">
+    <div>
+      <p class="section-eyebrow">WEATHER ANALYTICS</p>
+      <h2>Temperature Trends</h2>
+      <p class="section-description">
+        Explore hourly temperature changes and today's thermal conditions
+      </p>
     </div>
-    <div id="errorMessage" class="error-message" role="alert" hidden></div>
+  </div>
 
-    <section id="dashboardContent" aria-label="Dashboard readings">
-      <div class="summary-grid">
-        <article class="summary-card">
-          <div class="summary-icon temperature-icon" aria-hidden="true">°C</div>
-          <div>
-            <p class="summary-label">Temperature</p>
-            <p class="summary-value"><span id="temperatureValue">--</span><span class="unit"> °C</span></p>
-            <p id="temperatureStatus" class="summary-status">Waiting for data</p>
-          </div>
-        </article>
-        <article class="summary-card">
-          <div class="summary-icon humidity-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 3S6 10 6 15a6 6 0 0 0 12 0c0-5-6-12-6-12Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 16c.5 1.5 1.5 2 3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </div>
-          <div>
-            <p class="summary-label">Humidity</p>
-            <p class="summary-value"><span id="humidityValue">--</span><span class="unit"> %</span></p>
-            <p id="humidityStatus" class="summary-status">Waiting for data</p>
-          </div>
-        </article>
-        <article class="summary-card">
-          <div class="summary-icon rain-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21l1-2m4 2 1-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </div>
-          <div>
-            <p class="summary-label">Precipitation</p>
-            <p class="summary-value"><span id="precipitationValue">--</span><span class="unit"> mm</span></p>
-            <p id="precipitationStatus" class="summary-status">Waiting for data</p>
-          </div>
-        </article>
-        <article class="summary-card">
-          <div class="summary-icon pm-icon" aria-hidden="true">PM</div>
-          <div>
-            <p class="summary-label">PM2.5</p>
-            <p class="summary-value"><span id="pm25Value">--</span><span class="unit"> µg/m³</span></p>
-            <p id="pm25Status" class="summary-status">Waiting for data</p>
-          </div>
-        </article>
-        <article class="summary-card">
-          <div class="summary-icon pm-icon" aria-hidden="true">PM</div>
-          <div>
-            <p class="summary-label">PM10</p>
-            <p class="summary-value"><span id="pm10Value">--</span><span class="unit"> µg/m³</span></p>
-            <p id="pm10Status" class="summary-status">Waiting for data</p>
-          </div>
-        </article>
+  <!-- TEMPERATURE OVERVIEW -->
+  <div class="temperature-overview">
+
+    <!-- MAIN TEMPERATURE CARD -->
+    <article class="temperature-hero-card">
+
+      <div class="temperature-hero-top">
+        <div>
+          <span class="temperature-hero-label">CURRENT TEMPERATURE</span>
+          <p id="temperatureLocation" class="temperature-location">
+            Selected location
+          </p>
+        </div>
+
+        <span class="temperature-live-badge">
+          <span class="temperature-live-dot"></span>
+          LIVE DATA
+        </span>
       </div>
 
-      <div class="charts-grid">
-        <article class="chart-card temperature-card">
-          <canvas id="temperatureChart" aria-label="Temperature trends chart"></canvas>
-        </article>
-        <article class="chart-card rainfall-card">
-          <canvas id="rainfallChart" aria-label="Rainfall monitoring chart"></canvas>
-        </article>
-        <article class="chart-card air-quality-card">
-          <canvas id="airQualityChart" aria-label="Air quality comparison chart"></canvas>
-        </article>
-      </div>
-    </section>
-  </main>
+      <div class="temperature-hero-main">
+        <div class="temperature-reading">
+          <span id="temperatureHeroValue">--</span>
+          <span class="temperature-degree">°C</span>
+        </div>
 
+        <div class="temperature-visual" aria-hidden="true">
+          <div class="temperature-orbit orbit-one"></div>
+          <div class="temperature-orbit orbit-two"></div>
+          <div class="temperature-sun">
+            <div class="temperature-sun-core"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="temperature-hero-bottom">
+        <div>
+          <span class="temperature-condition-label">CONDITION</span>
+          <p id="temperatureHeroStatus">Waiting for data</p>
+        </div>
+
+        <div class="temperature-hero-divider"></div>
+
+        <div>
+          <span class="temperature-condition-label">FEELS LIKE</span>
+          <p id="temperatureFeelsLike">--°C</p>
+        </div>
+      </div>
+
+    </article>
+
+    <!-- TEMPERATURE STATISTICS -->
+    <div class="temperature-stat-grid">
+
+      <article class="temperature-stat-card temperature-high-card">
+        <div class="temperature-stat-top">
+          <span class="temperature-stat-label">TODAY'S HIGH</span>
+          <span class="temperature-stat-icon">↗</span>
+        </div>
+
+        <p id="temperatureHigh">--°C</p>
+        <span class="temperature-stat-description">
+          Maximum temperature
+        </span>
+      </article>
+
+      <article class="temperature-stat-card temperature-low-card">
+        <div class="temperature-stat-top">
+          <span class="temperature-stat-label">TODAY'S LOW</span>
+          <span class="temperature-stat-icon">↘</span>
+        </div>
+
+        <p id="temperatureLow">--°C</p>
+        <span class="temperature-stat-description">
+          Minimum temperature
+        </span>
+      </article>
+
+      <article class="temperature-stat-card temperature-range-card">
+        <div class="temperature-stat-top">
+          <span class="temperature-stat-label">TEMPERATURE RANGE</span>
+          <span class="temperature-stat-icon">↔</span>
+        </div>
+
+        <p id="temperatureRange">--°C</p>
+        <span class="temperature-stat-description">
+          Difference between high and low
+        </span>
+      </article>
+
+    </div>
+
+  </div>
+
+  <!-- TEMPERATURE CHART -->
+  <article class="chart-card temperature-card temperature-chart-panel">
+
+    <div class="temperature-chart-header">
+      <div>
+        <h3>Hourly Temperature</h3>
+        <p>Temperature forecast throughout the selected period</p>
+      </div>
+
+      <div class="temperature-chart-legend">
+        <span class="temperature-legend-dot"></span>
+        <span>Temperature (°C)</span>
+      </div>
+    </div>
+
+    <div class="temperature-chart-container">
+      <canvas
+        id="temperatureChart"
+        aria-label="Hourly temperature trends chart"
+      ></canvas>
+    </div>
+
+  </article>
+
+</section>
+
+
+        <!-- ================= RAINFALL ================= -->
+<section id="rainfallSection" class="dashboard-section rainfall-section">
+
+  <!-- SECTION HEADER -->
+  <div class="section-heading">
+    <div>
+      <p class="section-eyebrow">PRECIPITATION ANALYSIS</p>
+      <h2>Rainfall Monitoring</h2>
+      <p class="section-description">
+        Monitor rainfall levels, probability, intensity, and precipitation patterns
+      </p>
+    </div>
+  </div>
+
+  <!-- RAINFALL OVERVIEW -->
+  <div class="rainfall-overview">
+
+    <!-- MAIN RAINFALL HERO CARD -->
+    <article class="rainfall-hero-card">
+
+      <div class="rainfall-hero-top">
+        <div>
+          <span class="rainfall-hero-label">TODAY'S RAINFALL</span>
+          <p id="rainfallLocation" class="rainfall-location">
+            Selected location
+          </p>
+        </div>
+
+        <span class="rainfall-live-badge">
+          <span class="rainfall-live-dot"></span>
+          LIVE DATA
+        </span>
+      </div>
+
+      <div class="rainfall-hero-main">
+
+        <div class="rainfall-reading">
+          <span id="rainfallHeroValue">--</span>
+          <span class="rainfall-unit">mm</span>
+        </div>
+
+        <!-- Rain illustration -->
+        <div class="rainfall-visual" aria-hidden="true">
+
+          <div class="rainfall-cloud">
+            <div class="rainfall-cloud-part cloud-part-one"></div>
+            <div class="rainfall-cloud-part cloud-part-two"></div>
+            <div class="rainfall-cloud-part cloud-part-three"></div>
+          </div>
+
+          <div class="rainfall-drops">
+            <span class="rain-drop drop-one"></span>
+            <span class="rain-drop drop-two"></span>
+            <span class="rain-drop drop-three"></span>
+            <span class="rain-drop drop-four"></span>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="rainfall-hero-bottom">
+
+        <div>
+          <span class="rainfall-condition-label">RAINFALL CONDITION</span>
+          <p id="rainfallHeroStatus">Waiting for data</p>
+        </div>
+
+        <div class="rainfall-hero-divider"></div>
+
+        <div>
+          <span class="rainfall-condition-label">RAIN PROBABILITY</span>
+          <p id="rainfallHeroProbability">--%</p>
+        </div>
+
+      </div>
+
+    </article>
+
+
+    <!-- RAINFALL STATISTICS -->
+    <div class="rainfall-stat-grid">
+
+      <!-- Rain Probability -->
+      <article class="rainfall-stat-card rainfall-probability-card">
+
+        <div class="rainfall-stat-top">
+          <span class="rainfall-stat-label">RAIN PROBABILITY</span>
+          <span class="rainfall-stat-icon">%</span>
+        </div>
+
+        <p id="rainfallProbability">--%</p>
+
+        <span class="rainfall-stat-description">
+          Chance of precipitation
+        </span>
+
+      </article>
+
+
+      <!-- Rain Intensity -->
+      <article class="rainfall-stat-card rainfall-intensity-card">
+
+        <div class="rainfall-stat-top">
+          <span class="rainfall-stat-label">RAIN INTENSITY</span>
+          <span class="rainfall-stat-icon">☔</span>
+        </div>
+
+        <p id="rainfallIntensity">--</p>
+
+        <span class="rainfall-stat-description">
+          Current precipitation level
+        </span>
+
+      </article>
+
+
+      <!-- Next 24 Hours -->
+      <article class="rainfall-stat-card rainfall-total-card">
+
+        <div class="rainfall-stat-top">
+          <span class="rainfall-stat-label">NEXT 24 HOURS</span>
+          <span class="rainfall-stat-icon">↗</span>
+        </div>
+
+        <p id="rainfallNext24Hours">-- mm</p>
+
+        <span class="rainfall-stat-description">
+          Expected rainfall accumulation
+        </span>
+
+      </article>
+
+    </div>
+
+  </div>
+
+
+  <!-- RAINFALL ANALYTICS CHART -->
+  <article class="chart-card rainfall-card rainfall-chart-panel">
+
+    <div class="rainfall-chart-header">
+
+      <div>
+        <h3>Rainfall Forecast</h3>
+        <p>
+          Expected precipitation throughout the selected forecast period
+        </p>
+      </div>
+
+      <div class="rainfall-chart-legend">
+        <span class="rainfall-legend-dot"></span>
+        <span>Rainfall (mm)</span>
+      </div>
+
+    </div>
+
+    <div class="rainfall-chart-container">
+
+      <canvas
+        id="rainfallChart"
+        aria-label="Rainfall forecast and precipitation chart"
+      ></canvas>
+
+    </div>
+
+  </article>
+
+</section>
+
+<!-- ================= AIR QUALITY ================= -->
+<section id="airQualitySection" class="dashboard-section air-quality-section">
+
+  <!-- SECTION HEADER -->
+  <div class="section-heading">
+    <div>
+      <p class="section-eyebrow">ENVIRONMENTAL ANALYTICS</p>
+      <h2>Air Quality Monitoring</h2>
+      <p class="section-description">
+        Track particulate matter levels and understand the air around your selected location
+      </p>
+    </div>
+  </div>
+
+  <!-- AIR QUALITY OVERVIEW -->
+  <div class="air-quality-overview">
+
+    <!-- MAIN PM2.5 HERO -->
+    <article class="air-quality-hero-card">
+
+      <div class="air-quality-hero-top">
+
+        <div>
+          <span class="air-quality-hero-label">FINE PARTICULATE MATTER</span>
+          <p id="airQualityLocation" class="air-quality-location">
+            Selected location
+          </p>
+        </div>
+
+        <span class="air-quality-live-badge">
+          <span class="air-quality-live-dot"></span>
+          LIVE DATA
+        </span>
+
+      </div>
+
+      <div class="air-quality-hero-main">
+
+        <div class="air-quality-reading">
+
+          <span id="pm25HeroValue">--</span>
+
+          <span class="air-quality-unit">
+            µg/m³
+          </span>
+
+        </div>
+
+        <!-- AIR VISUAL -->
+        <div class="air-quality-visual" aria-hidden="true">
+
+          <div class="air-quality-orbit air-orbit-one"></div>
+          <div class="air-quality-orbit air-orbit-two"></div>
+          <div class="air-quality-orbit air-orbit-three"></div>
+
+          <div class="air-quality-glow"></div>
+
+          <div class="air-quality-particle particle-one"></div>
+          <div class="air-quality-particle particle-two"></div>
+          <div class="air-quality-particle particle-three"></div>
+          <div class="air-quality-particle particle-four"></div>
+          <div class="air-quality-particle particle-five"></div>
+
+          <div class="air-quality-center-icon">
+            <svg viewBox="0 0 64 64">
+              <path
+                d="M8 22h35a8 8 0 1 0-8-8"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M8 32h43a7 7 0 1 1-7 7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M8 42h24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- PM2.5 CONDITION -->
+      <div class="air-quality-hero-bottom">
+
+        <div class="air-quality-condition-block">
+
+          <span class="air-quality-condition-label">
+            PM2.5 CONDITION
+          </span>
+
+          <p id="pm25HeroStatus">
+            Waiting for data
+          </p>
+
+        </div>
+
+        <div class="air-quality-hero-divider"></div>
+
+        <div class="air-quality-condition-block">
+
+          <span class="air-quality-condition-label">
+            PARTICLE TYPE
+          </span>
+
+          <p>Fine particles</p>
+
+        </div>
+
+      </div>
+
+    </article>
+
+
+    <!-- AIR QUALITY STATISTICS -->
+    <div class="air-quality-stat-grid">
+
+      <!-- PM10 CARD -->
+      <article class="air-quality-stat-card air-quality-pm10-card">
+
+        <div class="air-quality-stat-top">
+
+          <span class="air-quality-stat-label">
+            PM10 CONCENTRATION
+          </span>
+
+          <span class="air-quality-stat-icon">
+            ◉
+          </span>
+
+        </div>
+
+        <p id="pm10OverviewValue">
+          -- <span>µg/m³</span>
+        </p>
+
+        <span class="air-quality-stat-description">
+          Coarse particulate matter
+        </span>
+
+      </article>
+
+
+      <!-- CONDITION CARD -->
+      <article class="air-quality-stat-card air-quality-condition-card">
+
+        <div class="air-quality-stat-top">
+
+          <span class="air-quality-stat-label">
+            AIR QUALITY STATUS
+          </span>
+
+          <span class="air-quality-stat-icon">
+            ✦
+          </span>
+
+        </div>
+
+        <p id="airQualityOverallStatus">
+          --
+        </p>
+
+        <span id="airQualityStatusDescription"
+              class="air-quality-stat-description">
+          Waiting for air quality data
+        </span>
+
+      </article>
+
+
+      <!-- PM2.5 INFORMATION -->
+      <article class="air-quality-stat-card air-quality-info-card">
+
+        <div class="air-quality-stat-top">
+
+          <span class="air-quality-stat-label">
+            PM2.5
+          </span>
+
+          <span class="air-quality-stat-icon">
+            ≋
+          </span>
+
+        </div>
+
+        <p>Fine Particles</p>
+
+        <span class="air-quality-stat-description">
+          Small particles that can penetrate deep into the lungs
+        </span>
+
+      </article>
+
+    </div>
+
+  </div>
+
+
+  <!-- AIR QUALITY ANALYTICS CHART -->
+  <article class="chart-card air-quality-card air-quality-chart-panel">
+
+    <div class="air-quality-chart-header">
+
+      <div>
+        <h3>Particulate Matter Trends</h3>
+
+        <p>
+          Compare hourly PM2.5 and PM10 concentrations
+          across the selected forecast period
+        </p>
+      </div>
+
+      <div class="air-quality-chart-badge">
+        <span class="air-quality-live-dot"></span>
+        LIVE DATA
+      </div>
+
+    </div>
+
+    <div class="air-quality-chart-container">
+
+      <canvas
+        id="airQualityChart"
+        aria-label="Hourly PM2.5 and PM10 air quality chart"
+      ></canvas>
+
+    </div>
+
+    <div class="air-quality-chart-footer">
+
+      <span>
+        Concentration measurement: µg/m³
+      </span>
+
+      <span>
+        Source: Open-Meteo Air Quality
+      </span>
+
+    </div>
+
+  </article>
+
+</section>
+    </main>
+
+  </div>
+
+
+  <!-- ================= MOBILE SIDEBAR OVERLAY ================= -->
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+
+  <!-- ================= SCRIPTS ================= -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="script.js"></script>
+
 </body>
 </html>
