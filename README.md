@@ -1,4 +1,5 @@
 # SkySense
+<<<<<<< HEAD
 
 ## Weather & Air Quality Monitoring Dashboard
 
@@ -120,3 +121,6 @@ Opening `index.html` directly can limit browser network requests. A local server
 ## Live Link
 
 Final Vercel live link: `https://YOUR-PROJECT-NAME.vercel.app`
+=======
+A Weather and Air Quality Monitoring Dashboard using two public APIs and interactive data visualizations.
+>>>>>>> 63a74297b5b9dcf608a867064d07971d89bc0449
