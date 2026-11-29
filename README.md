@@ -1,5 +1,4 @@
 # SkySense
-<<<<<<< HEAD
 
 ## Weather & Air Quality Monitoring Dashboard
 
@@ -89,9 +88,11 @@ No dependencies or build step are required.
 1. Download or clone this project.
 2. Open the project folder in Visual Studio Code.
 3. Start a local server. For example, use the VS Code Live Server extension or run:
+
    ```bash
    python -m http.server 5500
    ```
+
 4. Visit `http://localhost:5500`.
 
 Opening `index.html` directly can limit browser network requests. A local server is recommended.
@@ -100,14 +101,16 @@ Opening `index.html` directly can limit browser network requests. A local server
 
 1. Create a new public or private repository on GitHub.
 2. Initialize the project locally:
+
    ```bash
    git init
    git add .
    git commit -m "Create SkySense dashboard"
    git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
+   git remote add origin https://github.com/Katrina061206/SkySense.git
    git push -u origin main
    ```
+
 3. Do not upload API keys or secrets; this project does not use them.
 
 ## Deploy on Vercel
@@ -120,7 +123,4 @@ Opening `index.html` directly can limit browser network requests. A local server
 
 ## Live Link
 
-Final Vercel live link: `https://YOUR-PROJECT-NAME.vercel.app`
-=======
-A Weather and Air Quality Monitoring Dashboard using two public APIs and interactive data visualizations.
->>>>>>> 63a74297b5b9dcf608a867064d07971d89bc0449
+**Final Vercel live link:** https://skysense-nine.vercel.app
