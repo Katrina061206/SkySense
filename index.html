@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkySense weather and air quality monitoring dashboard">
+  <title>SkySense | Weather & Air Quality Dashboard</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="assets/skysense-logo.png" alt="SkySense">
+      <div class="brand-details">
+        <p class="brand-subtitle">Weather &amp; Air Quality Monitoring Dashboard</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="date-block">
+        <span class="date-label">Manila time</span>
+        <time id="currentDate"></time>
+      </div>
+      <button id="refreshButton" class="icon-button" type="button" title="Refresh data" aria-label="Refresh data">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-2.34 5.66M20 11V5m0 6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="controls-card" aria-label="Dashboard controls">
+      <div class="control-group location-control">
+        <label for="locationSelect">Selected location</label>
+        <div class="select-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <select id="locationSelect">
+            <option value="ipil">Ipil, Zamboanga Sibugay</option>
+            <option value="cagayan">Cagayan de Oro City</option>
+            <option value="davao">Davao City</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control-group range-control">
+        <label for="rangeSelect">Forecast range</label>
+        <div class="select-wrap">
+          <select id="rangeSelect">
+            <option value="24">24 Hours</option>
+            <option value="48">48 Hours</option>
+            <option value="120">5 Days</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div id="loadingIndicator" class="loading-state" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      Loading weather and air quality data...
+    </div>
+    <div id="errorMessage" class="error-message" role="alert" hidden></div>
+
+    <section id="dashboardContent" aria-label="Dashboard readings">
+      <div class="summary-grid">
+        <article class="summary-card">
+          <div class="summary-icon temperature-icon" aria-hidden="true">°C</div>
+          <div>
+            <p class="summary-label">Temperature</p>
+            <p class="summary-value"><span id="temperatureValue">--</span><span class="unit"> °C</span></p>
+            <p id="temperatureStatus" class="summary-status">Waiting for data</p>
+          </div>
+        </article>
+        <article class="summary-card">
+          <div class="summary-icon humidity-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3S6 10 6 15a6 6 0 0 0 12 0c0-5-6-12-6-12Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 16c.5 1.5 1.5 2 3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <div>
+            <p class="summary-label">Humidity</p>
+            <p class="summary-value"><span id="humidityValue">--</span><span class="unit"> %</span></p>
+            <p id="humidityStatus" class="summary-status">Waiting for data</p>
+          </div>
+        </article>
+        <article class="summary-card">
+          <div class="summary-icon rain-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21l1-2m4 2 1-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <div>
+            <p class="summary-label">Precipitation</p>
+            <p class="summary-value"><span id="precipitationValue">--</span><span class="unit"> mm</span></p>
+            <p id="precipitationStatus" class="summary-status">Waiting for data</p>
+          </div>
+        </article>
+        <article class="summary-card">
+          <div class="summary-icon pm-icon" aria-hidden="true">PM</div>
+          <div>
+            <p class="summary-label">PM2.5</p>
+            <p class="summary-value"><span id="pm25Value">--</span><span class="unit"> µg/m³</span></p>
+            <p id="pm25Status" class="summary-status">Waiting for data</p>
+          </div>
+        </article>
+        <article class="summary-card">
+          <div class="summary-icon pm-icon" aria-hidden="true">PM</div>
+          <div>
+            <p class="summary-label">PM10</p>
+            <p class="summary-value"><span id="pm10Value">--</span><span class="unit"> µg/m³</span></p>
+            <p id="pm10Status" class="summary-status">Waiting for data</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="charts-grid">
+        <article class="chart-card temperature-card">
+          <canvas id="temperatureChart" aria-label="Temperature trends chart"></canvas>
+        </article>
+        <article class="chart-card rainfall-card">
+          <canvas id="rainfallChart" aria-label="Rainfall monitoring chart"></canvas>
+        </article>
+        <article class="chart-card air-quality-card">
+          <canvas id="airQualityChart" aria-label="Air quality comparison chart"></canvas>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
